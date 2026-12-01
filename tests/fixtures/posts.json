@@ -1,0 +1,61 @@
+[
+  {
+    "wp_id": 101,
+    "date": "2026-09-02T10:00:00",
+    "slug": "hello-from-the-old-site",
+    "title": "Hello from the old site",
+    "author": "editor@example.com",
+    "content": "<p>This post was written in the source CMS.</p><p>It should arrive in Drupal once, no matter how many times the migration runs.</p>",
+    "excerpt": "A first post from the source system.",
+    "tags": [
+      "news",
+      "migration"
+    ],
+    "featured_image": "https://raw.githubusercontent.com/nextagencyio/mcp_content_migrate/main/tests/fixtures/hero.png",
+    "featured_alt": "Blue banner reading MCP Content Migrate"
+  },
+  {
+    "wp_id": 102,
+    "date": "2026-09-15T14:30:00",
+    "slug": "release-notes-2-0",
+    "title": "Release notes 2.0",
+    "author": "editor@example.com",
+    "content": "<p>Version 2.0 ships today.</p><ul><li>Faster imports</li><li>Fewer surprises</li></ul>",
+    "excerpt": "What changed in 2.0.",
+    "tags": [
+      "releases",
+      "7.2"
+    ],
+    "featured_image": "https://raw.githubusercontent.com/nextagencyio/mcp_content_migrate/main/tests/fixtures/hero.png",
+    "featured_alt": "Blue banner reading MCP Content Migrate"
+  },
+  {
+    "wp_id": 103,
+    "date": "2026-10-01T09:00:00",
+    "slug": "a-post-without-an-image",
+    "title": "A post without an image",
+    "author": "writer",
+    "content": "<p>Not every post has a featured image. That is fine.</p>",
+    "excerpt": "",
+    "tags": [
+      "news"
+    ],
+    "featured_image": null,
+    "featured_alt": null
+  },
+  {
+    "wp_id": 104,
+    "date": "2026-10-20T16:45:00",
+    "slug": "tags-that-look-like-numbers",
+    "title": "Tags that look like numbers",
+    "author": "writer",
+    "content": "<p>A tag called 7.2 must stay a tag name, not be read as term ID 7.</p>",
+    "excerpt": "Edge case: numeric-looking tag names.",
+    "tags": [
+      "7.2",
+      "2026"
+    ],
+    "featured_image": null,
+    "featured_alt": null
+  }
+]

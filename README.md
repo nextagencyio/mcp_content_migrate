@@ -1,7 +1,18 @@
 # MCP Content Migrate
 
+[![CI](https://github.com/nextagencyio/mcp_content_migrate/actions/workflows/ci.yml/badge.svg)](https://github.com/nextagencyio/mcp_content_migrate/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/nextagencyio/mcp_content_migrate)](https://github.com/nextagencyio/mcp_content_migrate/releases)
+[![Drupal 10.3+ | 11](https://img.shields.io/badge/Drupal-10.3%2B%20%7C%2011-0678be?logo=drupal)](https://www.drupal.org)
+[![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](LICENSE.txt)
+
 Migration-grade tools for the [Drupal MCP server](https://www.drupal.org/project/mcp), so an AI agent
 (Claude, or any MCP client) can move content into Drupal safely and repeatably.
+
+![Claude migrating WordPress posts into Drupal over MCP: the terminal on the left, the Drupal content list filling up on the right](docs/demo.gif)
+
+*A live run: one prompt, 12 WordPress posts into Drupal with images, tags, authors and aliases, then a re-run
+and a rollback to prove nothing duplicates.
+[Watch the narrated 100-second video](https://assets.nextagency.site/demos/mcp-migrate/mcp-migrate-demo.mp4).*
 
 The stock MCP plugins are good at building a content model: content types, fields, vocabularies and
 display settings. They fall short on the content itself. They can't pull in images, can't tell whether a
@@ -44,7 +55,7 @@ Tested on Drupal 11.4 (core `standard` recipe) and on a DrupalX distribution sit
 
 ```bash
 composer config repositories.mcp_content_migrate vcs https://github.com/nextagencyio/mcp_content_migrate
-composer require nextagencyio/mcp_content_migrate:dev-main
+composer require nextagencyio/mcp_content_migrate:^1.0
 drush en mcp_content_migrate
 ```
 
@@ -95,14 +106,30 @@ Example call:
 The result lists the node ID, whether it was `created` or `updated`, and any field it could not set (with
 the reason). Nothing fails silently.
 
-## Smoke test
+## Tests
 
-`tests/smoke.py` runs a full import → re-run → rollback → re-import cycle against a live site over MCP and
-checks for duplicates:
+Every push runs [CI](https://github.com/nextagencyio/mcp_content_migrate/actions/workflows/ci.yml): PHP lint on
+8.3 and 8.4, Drupal coding standards (`phpcs` with Drupal + DrupalPractice), and an **end-to-end run over MCP**
+on fresh Drupal 10.3 and 11 sites. The end-to-end job:
+
+1. builds a clean site with `drupal/mcp` and this module (`tests/ci-site.sh`),
+2. imports the fixture posts, re-runs them, rolls one back and re-imports it, all through the MCP endpoint
+   (`tests/smoke.py`),
+3. checks the database (`tests/verify.php`): no duplicates, images attached and downloaded once, tags like
+   `7.2` kept as names, original dates, aliases, and missing authors created as blocked users.
+
+Run the same thing against your own site:
 
 ```bash
-python3 tests/smoke.py https://example.ddev.site/mcp/post admin:pass posts.json \
+python3 tests/smoke.py https://example.ddev.site/mcp/post admin:pass tests/fixtures/posts.json \
   --tags=field_tags --image=field_image --author-create
+drush php:script tests/verify.php   # only against the fixture posts
+```
+
+Or build a throwaway site locally the way CI does (PHP 8.3+, composer, a database URL):
+
+```bash
+DB_URL=mysql://root:root@127.0.0.1:3306/drupal tests/ci-site.sh '^11' /tmp/site 8888
 ```
 
 ## Security
@@ -121,6 +148,10 @@ Uninstalling the module clears them; migrated content stays.
 - Inline images inside body HTML are left pointing at their original URLs.
 - One item per call: fine for hundreds of items. For tens of thousands, let the agent write the mapping and
   run it through the core Migrate API.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 

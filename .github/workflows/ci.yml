@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+      - name: PHP syntax
+        run: find . -name '*.php' -o -name '*.module' -o -name '*.install' | grep -v '^./vendor' | xargs -n1 php -l
+      - name: Python syntax
+        run: python3 -m py_compile tests/*.py
+
+  coding-standards:
+    name: Drupal coding standards
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      - name: Install drupal/coder
+        run: |
+          composer global config --no-plugins allow-plugins.dealerdirect/phpcodesniffer-composer-installer true
+          composer global require --no-interaction --no-progress drupal/coder
+      - name: phpcs (Drupal + DrupalPractice)
+        run: |
+          "$(composer global config bin-dir --absolute)/phpcs" \
+            --standard=Drupal,DrupalPractice --extensions=php,module,install,yml \
+            --ignore=vendor/* .
+
+  smoke:
+    name: End-to-end over MCP (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { drupal: '^10.3', php: '8.3' }
+          - { drupal: '^11', php: '8.3' }
+          - { drupal: '^11', php: '8.4' }
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: drupal
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+          extensions: gd, pdo_mysql
+      - name: Build a fresh Drupal site with the module
+        env:
+          DB_URL: mysql://root:root@127.0.0.1:3306/drupal
+        run: tests/ci-site.sh '${{ matrix.drupal }}' "$RUNNER_TEMP/site" 8888
+      - name: Import, re-run, roll back and re-import over MCP
+        run: |
+          python3 tests/smoke.py http://127.0.0.1:8888/mcp/post admin:admin tests/fixtures/posts.json \
+            --tags=field_tags --image=field_image --author-create
+      - name: Check the database
+        run: cd "$RUNNER_TEMP/site" && vendor/bin/drush php:script "$GITHUB_WORKSPACE/tests/verify.php"
+      - name: Server log on failure
+        if: failure()
+        run: tail -50 /tmp/php-server.log || true

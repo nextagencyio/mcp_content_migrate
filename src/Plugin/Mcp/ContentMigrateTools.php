@@ -124,15 +124,29 @@ class ContentMigrateTools extends McpPluginBase implements ContainerFactoryPlugi
           'type' => 'object',
           'properties' => [
             'bundle' => ['type' => 'string', 'description' => 'Content type machine name, e.g. article'],
-            'source_id' => ['type' => 'string', 'description' => 'Stable ID in the source system (e.g. WordPress post ID)'],
-            'source_id_field' => ['type' => 'string', 'description' => 'Optional field that also stores the source ID (e.g. field_source_id)'],
+            'source_id' => [
+              'type' => 'string',
+              'description' => 'Stable ID in the source system (e.g. WordPress post ID)',
+            ],
+            'source_id_field' => [
+              'type' => 'string',
+              'description' => 'Optional field that also stores the source ID (e.g. field_source_id)',
+            ],
             'title' => ['type' => 'string'],
             'status' => ['type' => 'boolean', 'default' => TRUE],
             'created' => ['type' => 'string', 'description' => 'Original publish date, ISO 8601'],
             'alias' => ['type' => 'string', 'description' => 'URL alias, e.g. /news/my-post'],
             'author' => $author,
-            'create_author' => ['type' => 'boolean', 'description' => 'If the author is not found, create a blocked user for it (needs a username or email)', 'default' => FALSE],
-            'text_format' => ['type' => 'string', 'description' => 'Text format for text fields given as plain strings. Default: the field\'s first allowed format, else the MCP user\'s default format'],
+            'create_author' => [
+              'type' => 'boolean',
+              'description' => 'If the author is not found, create a blocked user for it (needs a username or email)',
+              'default' => FALSE,
+            ],
+            'text_format' => [
+              'type' => 'string',
+              'description' => 'Text format for text fields given as plain strings. '
+                . 'Default: the field\'s first allowed format, else the MCP user\'s default format',
+            ],
             'fields' => ['type' => 'object', 'description' => 'Map of field_name => value (see tool description)'],
           ],
           'required' => ['bundle', 'source_id', 'title'],
@@ -466,7 +480,10 @@ class ContentMigrateTools extends McpPluginBase implements ContainerFactoryPlugi
     if (($fid = $map->get($url)) && ($existing = $this->entityTypeManager->getStorage('file')->load($fid))) {
       return $existing;
     }
-    $res = $this->httpClient->get($url, ['timeout' => 30, 'headers' => ['User-Agent' => 'Mozilla/5.0 (Drupal mcp_content_migrate)']]);
+    $res = $this->httpClient->get($url, [
+      'timeout' => 30,
+      'headers' => ['User-Agent' => 'Mozilla/5.0 (Drupal mcp_content_migrate)'],
+    ]);
     $this->fileSystem->prepareDirectory($dir, FileSystemInterface::CREATE_DIRECTORY | FileSystemInterface::MODIFY_PERMISSIONS);
     $basename = preg_replace('/[^A-Za-z0-9._-]/', '-', basename((string) parse_url($url, PHP_URL_PATH))) ?: 'file';
     $file = $this->fileRepository->writeData((string) $res->getBody(), "$dir/$basename", FileExists::Rename);
