@@ -1,0 +1,11 @@
+{
+    "name": "nextagencyio/mcp_content_migrate",
+    "description": "Migration-grade MCP tools for Drupal: idempotent content upsert keyed on source IDs, images and media from URLs, a source map and rollback.",
+    "type": "drupal-module",
+    "license": "GPL-2.0-or-later",
+    "keywords": ["drupal", "mcp", "migration", "ai", "claude"],
+    "require": {
+        "drupal/core": "^10.3 || ^11",
+        "drupal/mcp": "^1.2"
+    }
+}

@@ -1,0 +1,9 @@
+name: 'MCP Content Migrate'
+type: module
+description: 'Migration-grade MCP tools for AI agents: idempotent content upsert keyed on source IDs, images and media from URLs, a source map and rollback.'
+core_version_requirement: ^10.3 || ^11
+package: MCP
+dependencies:
+  - mcp:mcp
+  - drupal:node
+  - drupal:file

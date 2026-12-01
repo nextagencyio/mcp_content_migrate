@@ -1,0 +1,17 @@
+<?php
+
+/**
+ * @file
+ * Install, update and uninstall functions for MCP Content Migrate.
+ */
+
+declare(strict_types=1);
+
+/**
+ * Implements hook_uninstall().
+ */
+function mcp_content_migrate_uninstall(): void {
+  foreach (['map', 'media', 'files'] as $collection) {
+    \Drupal::keyValue("mcp_content_migrate.$collection")->deleteAll();
+  }
+}
