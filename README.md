@@ -113,13 +113,24 @@ migration environment set `drush cset system.logging error_level hide`.
 
 ## Use it with Claude Code
 
-**MCP Server + OAuth:** add the site as a remote server; Claude Code registers itself, opens Drupal in your
-browser, and you sign in with the migration account and approve the scopes. No password in any config file.
+**MCP Server + OAuth:** create an OAuth client for Claude Code once, then add the site as a remote
+server. Claude Code opens Drupal in your browser; you sign in with the migration account and approve the
+scopes. No password or API key in any config file.
+
+1. At `/admin/config/services/consumer/add` create a consumer (as in the Agent Access setup guide):
+   client ID `claude-code`, redirect URI `http://localhost:8765/callback`, **Use PKCE** on, grant type
+   *Authorization Code*, and the scopes you want to allow (include `drupal:content:migrate`).
+2. Add the server with the same client ID and callback port, then sign in:
 
 ```bash
-claude mcp add --transport http drupal https://example.com/mcp
-# then in Claude Code: /mcp -> drupal -> Authenticate
+claude mcp add --transport http drupal https://example.com/mcp \
+  --client-id claude-code --callback-port 8765
+claude mcp login drupal   # or in Claude Code: /mcp -> drupal -> Authenticate
 ```
+
+Why a manual client: Simple OAuth's dynamic client registration only accepts loopback IP redirect URIs
+(`http://127.0.0.1:...`), and Claude Code registers with `http://localhost:...`, so automatic
+registration is rejected today. Clients that register with a loopback IP can skip step 1.
 
 **Legacy MCP module:**
 
