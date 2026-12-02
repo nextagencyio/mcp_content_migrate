@@ -1,6 +1,6 @@
 {
     "name": "nextagencyio/mcp_content_migrate",
-    "description": "Migration-grade MCP tools for Drupal: idempotent content upsert keyed on source IDs, images and media from URLs, a source map and rollback.",
+    "description": "Migration-grade content tools for AI agents in Drupal: idempotent upsert keyed on source IDs, images and media from URLs, a source map and rollback. Works with MCP Server (Tool API) and the legacy MCP module.",
     "type": "drupal-module",
     "license": "GPL-2.0-or-later",
     "keywords": [
@@ -22,7 +22,11 @@
         }
     ],
     "require": {
-        "drupal/core": "^10.3 || ^11",
-        "drupal/mcp": "^1.2"
+        "drupal/core": "^10.3 || ^11"
+    },
+    "suggest": {
+        "drupal/mcp_server_tool_bridge": "Expose the tools over MCP Server (recommended, with drupal/agent_access for OAuth)",
+        "drupal/tool": "Tool API: makes the tools available to MCP Server and Drupal AI agents",
+        "drupal/mcp": "Legacy MCP module (1.x), being merged into MCP Server"
     }
 }

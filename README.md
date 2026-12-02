@@ -5,8 +5,14 @@
 [![Drupal 10.3+ | 11](https://img.shields.io/badge/Drupal-10.3%2B%20%7C%2011-0678be?logo=drupal)](https://www.drupal.org)
 [![License: GPL-2.0-or-later](https://img.shields.io/badge/license-GPL--2.0--or--later-blue)](LICENSE.txt)
 
-Migration-grade tools for the [Drupal MCP server](https://www.drupal.org/project/mcp), so an AI agent
-(Claude, or any MCP client) can move content into Drupal safely and repeatably.
+Migration-grade tools for AI agents in Drupal, so Claude (or any MCP client) can move content into
+Drupal safely and repeatably.
+
+**2.x works with [MCP Server](https://www.drupal.org/project/mcp_server) + OAuth (recommended).** The tools
+are [Tool API](https://www.drupal.org/project/tool) plugins, so MCP Server exposes them through
+[Tool Bridge](https://www.drupal.org/project/mcp_server_tool_bridge), and Drupal AI agents can use them too.
+The legacy [MCP module](https://www.drupal.org/project/mcp), which is merging into MCP Server, is still
+supported. All adapters call the same service, so they behave identically.
 
 ![Claude migrating WordPress posts into Drupal over MCP: the terminal on the left, the Drupal content list filling up on the right](docs/demo.gif)
 
@@ -14,16 +20,17 @@ Migration-grade tools for the [Drupal MCP server](https://www.drupal.org/project
 and a rollback to prove nothing duplicates.
 [Watch the narrated 100-second video](https://assets.nextagency.site/demos/mcp-migrate/mcp-migrate-demo.mp4).*
 
-The stock MCP plugins are good at building a content model: content types, fields, vocabularies and
-display settings. They fall short on the content itself. They can't pull in images, can't tell whether a
-post was already imported, and can't undo a run. This module adds the four tools that close that gap.
+The stock tools ([Tool Belt](https://www.drupal.org/project/tool_belt) on MCP Server, or the MCP module's
+own plugins) are good at building a content model and creating entities. They fall short on migrating
+content: they can't pull in images from a URL, can't tell whether a post was already imported, and can't
+undo a run. This module adds the four tools that close that gap.
 
-| Tool | What it does |
+| Tool (MCP Server name / legacy name) | What it does |
 | --- | --- |
-| `content-migrate_upsert_content` | Create **or update** one node keyed on its source-system ID. Re-running never duplicates. Takes plain JSON field values. |
-| `content-migrate_media_from_url` | Download an image and wrap it in an image media entity. Deduped by URL. |
-| `content-migrate_source_map` | List what has been migrated: source ID → node ID, title, alias. |
-| `content-migrate_rollback` | Delete the nodes a migration created (all, or specific source IDs), with their aliases. |
+| `tool_api__content_migrate_upsert_content` / `content-migrate_upsert_content` | Create **or update** one node keyed on its source-system ID. Re-running never duplicates. Takes plain JSON field values. |
+| `tool_api__content_migrate_media_from_url` / `content-migrate_media_from_url` | Download an image and wrap it in an image media entity. Deduped by URL. |
+| `tool_api__content_migrate_source_map` / `content-migrate_source_map` | List what has been migrated: source ID → node ID, title, alias. |
+| `tool_api__content_migrate_rollback` / `content-migrate_rollback` | Delete the nodes a migration created (all, or specific source IDs), with their aliases. |
 
 ## Works on any Drupal site
 
@@ -47,16 +54,55 @@ Tested on Drupal 11.4 (core `standard` recipe) and on a DrupalX distribution sit
 
 ## Requirements
 
-- Drupal 10.3+ or 11
-- [`drupal/mcp`](https://www.drupal.org/project/mcp) 1.2+
+- Drupal 10.3+ or 11 (the MCP Server + OAuth setup below needs Drupal 11.4.14+, like Agent Access)
+- One of:
+  - **MCP Server stack (recommended):** [`drupal/mcp_server`](https://www.drupal.org/project/mcp_server) 2.x,
+    [`drupal/tool`](https://www.drupal.org/project/tool), [`drupal/mcp_server_tool_bridge`](https://www.drupal.org/project/mcp_server_tool_bridge)
+    and, for OAuth, [`drupal/mcp_server_oauth`](https://www.drupal.org/project/mcp_server_oauth) with Simple OAuth.
+    The [Agent Access](https://www.drupal.org/project/agent_access) recipe installs all of it.
+  - **Legacy:** [`drupal/mcp`](https://www.drupal.org/project/mcp) 1.2+
 - Media module only if you use media tools or media reference fields
 
-## Install
+All of the MCP Server stack is beta or alpha today and not covered by Drupal's security advisory policy.
+Use a non-production site and a dedicated migration account.
+
+## Install with MCP Server + OAuth (recommended)
+
+1. Install Agent Access (it brings MCP Server, Tool Bridge, MCP Server OAuth, Simple OAuth and Tool API)
+   and this module. Follow the [Agent Access README](https://git.drupalcode.org/project/agent_access) for the
+   exact package list, then:
+
+   ```bash
+   composer config repositories.mcp_content_migrate vcs https://github.com/nextagencyio/mcp_content_migrate
+   composer require nextagencyio/mcp_content_migrate:^2.0
+   drush recipe ../recipes/agent_access
+   drush en mcp_content_migrate
+   ```
+
+2. Finish the Agent Access steps: generate the OAuth keys, and check that
+   `/.well-known/oauth-authorization-server` shows the right `registration_endpoint`.
+
+3. Give the migration account's role these permissions: `access mcp server`, `grant simple_oauth codes`
+   and **`use content migration tools`** (added by this module). Never grant them to `authenticated`.
+
+Enabling the module also adds:
+
+- an OAuth scope **`drupal:content:migrate`**, mapped to `use content migration tools`, and
+- MCP tool configs that expose the four tools, each requiring the `drupal:mcp:connect` and
+  `drupal:content:migrate` scopes.
+
+(These are optional config, so they only install when Simple OAuth, MCP Server OAuth and Tool Bridge are
+present.)
+
+To let the agent build the content model too, enable Tool Belt's `tool_belt_entity` module and expose the
+tools you want at `/admin/config/services/mcp-server/tools` (or ship `mcp_tool_config` entities).
+
+## Install with the legacy MCP module
 
 ```bash
 composer config repositories.mcp_content_migrate vcs https://github.com/nextagencyio/mcp_content_migrate
-composer require nextagencyio/mcp_content_migrate:^1.0
-drush en mcp_content_migrate
+composer require drupal/mcp nextagencyio/mcp_content_migrate:^2.0
+drush en mcp mcp_content_migrate
 ```
 
 Then enable the **Content migration tools** plugin for the right roles at
@@ -66,6 +112,16 @@ Tip: if PHP notices or deprecations are printed on screen, they corrupt the JSON
 migration environment set `drush cset system.logging error_level hide`.
 
 ## Use it with Claude Code
+
+**MCP Server + OAuth:** add the site as a remote server; Claude Code registers itself, opens Drupal in your
+browser, and you sign in with the migration account and approve the scopes. No password in any config file.
+
+```bash
+claude mcp add --transport http drupal https://example.com/mcp
+# then in Claude Code: /mcp -> drupal -> Authenticate
+```
+
+**Legacy MCP module:**
 
 ```json
 {
@@ -110,17 +166,26 @@ the reason). Nothing fails silently.
 
 Every push runs [CI](https://github.com/nextagencyio/mcp_content_migrate/actions/workflows/ci.yml): PHP lint on
 8.3 and 8.4, Drupal coding standards (`phpcs` with Drupal + DrupalPractice), and an **end-to-end run over MCP**
-on fresh Drupal 10.3 and 11 sites. The end-to-end job:
+on fresh sites for **both** stacks: the legacy MCP module (Drupal 10.3 and 11, Basic auth) and MCP Server +
+OAuth via Agent Access (Drupal 11.4, a non-admin user, a real OAuth flow). The end-to-end jobs:
 
-1. builds a clean site with `drupal/mcp` and this module (`tests/ci-site.sh`),
-2. imports the fixture posts, re-runs them, rolls one back and re-imports it, all through the MCP endpoint
+1. build a clean site with the stack and this module (`tests/ci-site.sh`, `STACK=legacy|mcp_server`); the
+   MCP Server site sits behind a local TLS proxy because OAuth requires HTTPS,
+2. (MCP Server) get an OAuth token the way an MCP client does: discovery, dynamic client registration,
+   PKCE, sign-in and consent (`tests/oauth_token.py`),
+3. import the fixture posts, re-run them, roll one back and re-import it, all through the MCP endpoint
    (`tests/smoke.py`),
-3. checks the database (`tests/verify.php`): no duplicates, images attached and downloaded once, tags like
+4. check the database (`tests/verify.php`): no duplicates, images attached and downloaded once, tags like
    `7.2` kept as names, original dates, aliases, and missing authors created as blocked users.
 
 Run the same thing against your own site:
 
 ```bash
+# MCP Server + OAuth
+TOKEN=$(python3 tests/oauth_token.py https://example.ddev.site migrator 'password')
+python3 tests/smoke.py https://example.ddev.site/mcp "bearer:$TOKEN" tests/fixtures/posts.json \
+  --prefix=tool_api__content_migrate --tags=field_tags --image=field_image --author-create
+# Legacy MCP module
 python3 tests/smoke.py https://example.ddev.site/mcp/post admin:pass tests/fixtures/posts.json \
   --tags=field_tags --image=field_image --author-create
 drush php:script tests/verify.php   # only against the fixture posts
@@ -130,12 +195,16 @@ Or build a throwaway site locally the way CI does (PHP 8.3+, composer, a databas
 
 ```bash
 DB_URL=mysql://root:root@127.0.0.1:3306/drupal tests/ci-site.sh '^11' /tmp/site 8888
+# MCP Server + OAuth (needs caddy on PATH; serves https://127.0.0.1:8443)
+STACK=mcp_server DB_URL=mysql://root:root@127.0.0.1:3306/drupal tests/ci-site.sh '^11.4.14' /tmp/site 8888
 ```
 
 ## Security
 
-The MCP endpoint is write access to your content. Use a dedicated migration user with only the permissions
-the migration needs, prefer token auth, and turn the plugin off after cutover.
+The MCP endpoint is write access to your content. Use a dedicated migration account with only the
+permissions the migration needs. With MCP Server, prefer OAuth: the agent acts as that account, Drupal's
+permissions apply, the four tools also require the `drupal:content:migrate` scope, and you can revoke
+the token. Turn the tools off (or remove the permission) after cutover.
 
 ## State and uninstall
 
