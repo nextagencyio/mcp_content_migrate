@@ -1,0 +1,16 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - mcp_content_migrate
+    - mcp_server_oauth
+    - mcp_server_tool_bridge
+third_party_settings:
+  mcp_server_oauth:
+    authentication_mode: required
+    scopes:
+      - 'drupal:mcp:connect'
+      - 'drupal:content:migrate'
+id: content_migrate_source_map
+tool_id: 'mcp_content_migrate:source_map'
+description: null

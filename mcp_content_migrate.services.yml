@@ -1,0 +1,13 @@
+services:
+  mcp_content_migrate.migrator:
+    class: Drupal\mcp_content_migrate\ContentMigrator
+    arguments:
+      - '@entity_type.manager'
+      - '@entity_field.manager'
+      - '@keyvalue'
+      - '@file_system'
+      - '@file.repository'
+      - '@http_client'
+      - '@current_user'
+      - '@token'
+  Drupal\mcp_content_migrate\ContentMigrator: '@mcp_content_migrate.migrator'

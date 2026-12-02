@@ -1,0 +1,4 @@
+use content migration tools:
+  title: 'Use content migration tools'
+  description: 'Lets an agent create, update and roll back migrated content through the content migration tools. Grant it to a dedicated migration role, never to authenticated users.'
+  restrict access: true

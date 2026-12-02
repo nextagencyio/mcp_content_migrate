@@ -1,0 +1,18 @@
+langcode: en
+status: true
+dependencies:
+  module:
+    - mcp_content_migrate
+id: drupal_content_migrate
+name: 'drupal:content:migrate'
+description: 'Create, update and roll back migrated content'
+grant_types:
+  authorization_code:
+    status: true
+  refresh_token:
+    status: true
+umbrella: false
+parent: null
+granularity_id: permission
+granularity_configuration:
+  permission: 'use content migration tools'

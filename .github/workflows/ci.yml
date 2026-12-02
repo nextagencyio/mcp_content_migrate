@@ -48,7 +48,7 @@ jobs:
             --ignore=vendor/* .
 
   smoke:
-    name: End-to-end over MCP (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
+    name: Legacy MCP module, end to end (Drupal ${{ matrix.drupal }}, PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -75,11 +75,11 @@ jobs:
           coverage: none
           tools: composer:v2
           extensions: gd, pdo_mysql
-      - name: Build a fresh Drupal site with the module
+      - name: Build a fresh Drupal site with drupal/mcp and the module
         env:
           DB_URL: mysql://root:root@127.0.0.1:3306/drupal
         run: tests/ci-site.sh '${{ matrix.drupal }}' "$RUNNER_TEMP/site" 8888
-      - name: Import, re-run, roll back and re-import over MCP
+      - name: Import, re-run, roll back and re-import over MCP (Basic auth)
         run: |
           python3 tests/smoke.py http://127.0.0.1:8888/mcp/post admin:admin tests/fixtures/posts.json \
             --tags=field_tags --image=field_image --author-create
@@ -88,3 +88,49 @@ jobs:
       - name: Server log on failure
         if: failure()
         run: tail -50 /tmp/php-server.log || true
+
+  mcp-server:
+    name: MCP Server + OAuth (Agent Access), end to end (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.3', '8.4']
+    services:
+      db:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: drupal
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+          extensions: gd, pdo_mysql
+      - name: Install Caddy (local TLS proxy; OAuth needs HTTPS)
+        run: |
+          curl -sL https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_linux_amd64.tar.gz | tar xz caddy
+          sudo mv caddy /usr/local/bin/
+      - name: Build a fresh Drupal 11 site with the Agent Access recipe and the module
+        env:
+          DB_URL: mysql://root:root@127.0.0.1:3306/drupal
+          STACK: mcp_server
+        run: tests/ci-site.sh '^11.4.14' "$RUNNER_TEMP/site" 8888
+      - name: Get an OAuth token (discovery, client registration, PKCE, consent) as a non-admin user
+        run: echo "TOKEN=$(python3 tests/oauth_token.py https://127.0.0.1:8443 migrator migrator)" >> "$GITHUB_ENV"
+      - name: Import, re-run, roll back and re-import over MCP Server (OAuth)
+        run: |
+          python3 tests/smoke.py https://127.0.0.1:8443/mcp "bearer:$TOKEN" tests/fixtures/posts.json \
+            --prefix=tool_api__content_migrate --tags=field_tags --image=field_image --author-create
+      - name: Check the database
+        run: cd "$RUNNER_TEMP/site" && vendor/bin/drush php:script "$GITHUB_WORKSPACE/tests/verify.php"
+      - name: Logs on failure
+        if: failure()
+        run: tail -50 /tmp/php-server.log /tmp/caddy.log || true
